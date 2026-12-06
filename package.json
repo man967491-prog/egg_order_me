@@ -1,0 +1,41 @@
+{
+  "name": "yolks-on-you",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "db:init": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/init-mongo.ts",
+    "db:deploy": "npm run db:init",
+    "db:seed": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/seed-mongo.ts",
+    "db:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-mongo.ts",
+    "auth:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-auth.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.4.1",
+    "@prisma/client": "^7.4.1",
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^17.2.3",
+    "lucide-react": "^0.468.0",
+    "mongoose": "^9.13.2",
+    "next": "^16.4.6",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "recharts": "^2.15.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "prisma": "^7.4.1",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {db} from '@/lib/db';import {requireActor} from '@/lib/auth';
+export async function GET(){const {response}=await requireActor('ADMIN');if(response)return response;const rows=await db.auditLog.find().sort({createdAt:-1}).limit(500).populate('performedById','fullName username').lean();return NextResponse.json({rows:rows.map(({performedById,...r})=>({...r,performedBy:performedById}))})}

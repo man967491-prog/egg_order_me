@@ -1,0 +1,36 @@
+import mongoose, { Schema } from 'mongoose';
+import { randomUUID } from 'node:crypto';
+
+const id = () => randomUUID();
+const opts: any = { timestamps: true, versionKey: false, toJSON: { virtuals: true, transform: (_: unknown, ret: Record<string, unknown>) => { delete ret._id; } }, toObject: { virtuals: true } };
+const ref = (name: string) => ({ type: String, ref: name, required: true });
+
+const userSchema = new Schema({ _id: { type: String, default: id }, fullName: { type: String, required: true }, username: { type: String, required: true, unique: true, lowercase: true, trim: true }, passwordHash: { type: String, required: true }, role: { type: String, enum: ['ADMIN','USER'], default: 'USER', required: true }, status: { type: String, enum: ['ACTIVE','INACTIVE'], default: 'ACTIVE', required: true }, ledgerVersion: { type: Number, default: 0 } }, opts);
+userSchema.index({ role: 1, status: 1 });
+const sessionSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), tokenHash: { type: String, unique: true, required: true }, rememberMe: { type: Boolean, default: true }, absoluteExpiresAt: { type: Date, required: true }, expiresAt: { type: Date, required: true }, lastUsedAt: { type: Date, required: true }, userAgent: { type: String, default: '' }, ip: { type: String, default: '' } }, { ...opts, timestamps: { createdAt: true, updatedAt: false } });
+sessionSchema.index({ userId: 1, expiresAt: 1 }); sessionSchema.index({ expiresAt: 1 });
+const rateSchema = new Schema({ _id: { type: String, required: true }, attempts: { type: Number, default: 0 }, expiresAt: { type: Date, required: true } }, { ...opts, timestamps: { createdAt: false, updatedAt: true } }); rateSchema.index({ expiresAt: 1 });
+const allocationSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), quantity: { type: Number, required: true }, notes: String, type: { type: String, enum: ['STANDARD','REQUEST_APPROVAL','ADJUSTMENT'], default: 'STANDARD' }, requestId: { type: String, ref: 'EggRequest', unique: true, sparse: true }, allocatedById: ref('User') }, opts);
+allocationSchema.index({ userId: 1, createdAt: -1 });
+const consumptionSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), quantity: { type: Number, required: true }, notes: String, consumedAt: { type: Date, required: true }, pricePerEgg: { type: Schema.Types.Decimal128, required: true }, totalAmount: { type: Schema.Types.Decimal128, required: true } }, opts);
+consumptionSchema.index({ userId: 1, consumedAt: -1 });
+const adjustmentSchema = new Schema({ _id: { type: String, default: id }, consumptionId: ref('EggConsumption'), quantityDelta: { type: Number, required: true }, notes: { type: String, required: true }, adjustedById: ref('User') }, { ...opts, timestamps: { createdAt: true, updatedAt: false } });
+adjustmentSchema.index({ consumptionId: 1, createdAt: -1 });
+const priceSchema = new Schema({ _id: { type: String, default: id }, pricePerEgg: { type: Schema.Types.Decimal128, required: true }, notes: String, updatedById: ref('User'), effectiveFrom: { type: Date, required: true, default: Date.now }, createdAt: { type: Date, default: Date.now } }, { ...opts, timestamps: false }); priceSchema.index({ effectiveFrom: -1 });
+const paymentSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), amount: { type: Schema.Types.Decimal128, required: true }, paymentDate: { type: Date, required: true }, notes: String, recordedById: ref('User') }, opts); paymentSchema.index({ userId: 1, paymentDate: -1 });
+const requestSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), requestedQuantity: { type: Number, required: true }, approvedQuantity: Number, notes: String, adminResponse: String, status: { type: String, enum: ['PENDING','APPROVED','REJECTED','CANCELLED'], default: 'PENDING' }, reviewedById: { type: String, ref: 'User' }, reviewedAt: Date }, opts); requestSchema.index({ status: 1, createdAt: -1 }); requestSchema.index({ userId: 1, createdAt: -1 });
+const auditSchema = new Schema({ _id: { type: String, default: id }, performedById: ref('User'), action: { type: String, required: true }, entityType: { type: String, required: true }, entityId: { type: String, required: true }, details: { type: Schema.Types.Mixed, default: {} } }, { ...opts, timestamps: { createdAt: true, updatedAt: false } }); auditSchema.index({ createdAt: -1 }); auditSchema.index({ entityType: 1, entityId: 1 });
+
+function model(name: string, schema: Schema) { return mongoose.models[name] ?? mongoose.model(name, schema); }
+export const User = model('User', userSchema);
+export const Session = model('Session', sessionSchema);
+export const AuthRateLimit = model('AuthRateLimit', rateSchema);
+export const EggAllocation = model('EggAllocation', allocationSchema);
+export const EggConsumption = model('EggConsumption', consumptionSchema);
+export const EggConsumptionAdjustment = model('EggConsumptionAdjustment', adjustmentSchema);
+export const EggPriceHistory = model('EggPriceHistory', priceSchema);
+export const Payment = model('Payment', paymentSchema);
+export const EggRequest = model('EggRequest', requestSchema);
+export const AuditLog = model('AuditLog', auditSchema);
+
+export const db = { user: User, session: Session, authRateLimit: AuthRateLimit, eggAllocation: EggAllocation, eggConsumption: EggConsumption, eggConsumptionAdjustment: EggConsumptionAdjustment, eggPriceHistory: EggPriceHistory, payment: Payment, eggRequest: EggRequest, auditLog: AuditLog };
