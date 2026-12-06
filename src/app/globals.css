@@ -68,3 +68,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 :root[data-theme=dark] .secondary-button:hover{background:var(--yolk);border-color:var(--yolk);color:var(--espresso)}:root[data-theme=dark] .warning{color:var(--yolk)}:root[data-theme=dark] .stat-icon{background:var(--espresso);color:var(--yolk)}:root[data-theme=dark] .carton-overflow{background:var(--yolk);color:var(--espresso)}
 
 input:-webkit-autofill:focus-visible,input:autofill:focus-visible{box-shadow:0 0 0 1000px var(--cream) inset,0 0 0 6px var(--yolk)!important}
+
+.sidebar-close,.sidebar-backdrop{display:none}
+@media(max-width:700px){.sidebar-close{display:grid;place-items:center;flex:none;margin-left:auto;width:44px;height:44px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--heading)}.sidebar-backdrop{display:block;position:fixed;inset:0;z-index:39;padding:0;border:0;background:color-mix(in srgb,var(--espresso) 48%,transparent)}.sidebar.open{overflow-y:auto;overscroll-behavior:contain}}
