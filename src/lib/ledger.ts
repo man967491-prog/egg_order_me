@@ -2,6 +2,7 @@ import type { ClientSession } from 'mongoose';
 import { db } from '@/lib/db';
 
 function cents(value: unknown): number {
+  if (value instanceof Money) return value.value;
   const s = String(value ?? '0');
   const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(s);
   if (!m) throw new Error('Money value must have no more than two decimal places.');
@@ -22,6 +23,13 @@ export class Money {
 }
 export const moneyCents = cents;
 export const moneyString = fixed;
+export function allocatedAmountCents(allocations: { quantity: number; pricePerEgg: unknown }[]) {
+  return allocations.reduce((sum, allocation) => sum + cents(allocation.pricePerEgg) * allocation.quantity, 0);
+}
+export function verifiedPaymentCents(payments: { amount: unknown; status?: string }[]) {
+  // Missing status is the legacy representation of an admin-entered verified receipt.
+  return payments.filter((payment) => !payment.status || payment.status === 'VERIFIED').reduce((sum, payment) => sum + cents(payment.amount), 0);
+}
 
 export async function balance(userId: string, session?: ClientSession) {
   const [allocations, consumptions] = await Promise.all([
@@ -36,17 +44,28 @@ export async function balance(userId: string, session?: ClientSession) {
 }
 
 export async function paymentTotals(userId: string, session?: ClientSession) {
-  const [consumptions, payments] = await Promise.all([
-    db.eggConsumption.find({ userId }).session(session ?? null).lean(),
+  const [allocations, payments] = await Promise.all([
+    db.eggAllocation.find({ userId }).session(session ?? null).lean(),
     db.payment.find({ userId }).session(session ?? null).lean(),
   ]);
-  const ids = consumptions.map((x) => x._id);
-  const adjustments = ids.length ? await db.eggConsumptionAdjustment.find({ consumptionId: { $in: ids } }).session(session ?? null).lean() : [];
-  const consumptionById = new Map(consumptions.map((x) => [x._id, x]));
-  let owed = consumptions.reduce((n, x) => n + cents(x.totalAmount), 0);
-  for (const a of adjustments) { const c = consumptionById.get(a.consumptionId); if (c) owed += cents(c.pricePerEgg) * a.quantityDelta; }
-  const paid = payments.reduce((n, x) => n + cents(x.amount), 0);
-  return { owed: new Money(fixed(owed)), paid: new Money(fixed(paid)), pending: new Money(fixed(owed - paid)) };
+  const prices = allocations.some((x) => !x.pricePerEgg)
+    ? await db.eggPriceHistory.find().sort({ effectiveFrom: 1 }).session(session ?? null).lean()
+    : [];
+  const pricedAllocations: { quantity: number; pricePerEgg: unknown }[] = [];
+  for (const allocation of allocations) {
+    let price = allocation.pricePerEgg;
+    if (!price) {
+      const effective = prices.filter((p) => p.effectiveFrom <= allocation.createdAt).at(-1);
+      if (!effective) throw new Error(`Allocation ${allocation._id} has no saved price or historical price record.`);
+      price = effective.pricePerEgg;
+    }
+    pricedAllocations.push({ quantity: allocation.quantity, pricePerEgg: price });
+  }
+  const owed = allocatedAmountCents(pricedAllocations);
+  const pendingNotices = payments.filter((p) => p.status === 'PENDING');
+  const paid = verifiedPaymentCents(payments);
+  const notified = pendingNotices.reduce((n, x) => n + cents(x.amount), 0);
+  return { owed: new Money(fixed(owed)), paid: new Money(fixed(paid)), pending: new Money(fixed(Math.max(0, owed - paid))), pendingNotices: new Money(fixed(notified)) };
 }
 
 export async function log(session: ClientSession | undefined, performedById: string, action: string, entityType: string, entityId: string, details: Record<string, unknown>) {

@@ -42,6 +42,14 @@ MongoDB uses collections and indexes rather than Prisma SQL migrations. `db:depl
 - Responsive warm light/dark themes, egg balance visuals, quick logging, and low-stock prompts
 - Persistent sign-in, active-session management, password changes, and logout
 
+## Allocation pricing and payment review
+
+- Each new egg allocation saves its own `pricePerEgg`. Changing the current price affects later allocations only. Historical consumption values remain available for usage history but do not determine the amount owed.
+- Outstanding amount is the sum of allocation quantities multiplied by their saved prices, less verified payments. Consumption changes only the egg balance.
+- Student payment notices are stored as `PENDING`. They count toward the verified paid total only after an administrator approves them. Rejected and pending notices do not reduce the balance. Direct admin-entered receipts are marked verified and audited at entry.
+- For existing allocations, `db:backfill-allocation-prices` fills only missing price fields using the price history effective on each allocation date. It never changes existing prices or other ledger rows. If an allocation has no matching historical price, the command reports the unresolved count and stops; review the historical price records before assigning a value.
+- After deploying the code, run `npm run db:deploy` to create the additive indexes, then `npm run db:backfill-allocation-prices` against the intended Atlas database. The backfill is idempotent. No collections or records are dropped.
+
 ## Verification
 
-Run `npm run typecheck`, `npm run db:deploy`, `npm run db:seed`, and `npm run db:verify`. With the development server running, `npm run auth:verify` checks login, cookie/session persistence, dashboard access, read APIs, and logout. Use a non-production Atlas database to verify ledger mutations.
+Run `npm run typecheck`, `npm run lint`, and `npm run ledger:verify` for local checks. Run `npm run db:deploy` and the price backfill when ready to update the configured Atlas database. With the development server running, `npm run auth:verify` checks login, cookie/session persistence, dashboard access, read APIs, and logout. Use a non-production Atlas database to verify ledger mutations and payment approvals.

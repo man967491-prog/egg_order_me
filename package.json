@@ -13,7 +13,9 @@
     "db:deploy": "npm run db:init",
     "db:seed": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/seed-mongo.ts",
     "db:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-mongo.ts",
-    "auth:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-auth.ts"
+    "db:backfill-allocation-prices": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/backfill-allocation-prices.ts",
+    "auth:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-auth.ts",
+    "ledger:verify": "node --import ./scripts/tsx-windows-preload.mjs --import tsx scripts/verify-ledger.ts"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.4.1",

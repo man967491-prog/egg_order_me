@@ -16,6 +16,7 @@ export default function LoginForm() {
   const [error, setError] = useState('');
   const [nextPath, setNextPath] = useState('/dashboard');
   const [busy, setBusy] = useState(false);
+  const submitLock = useRef(false);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -25,7 +26,7 @@ export default function LoginForm() {
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError('');
+    event.preventDefault(); if (submitLock.current) return; submitLock.current = true; setBusy(true); setError('');
     try {
       const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password, rememberMe }) });
       const result = await response.json();
@@ -33,7 +34,7 @@ export default function LoginForm() {
       router.replace(nextPath);
     } catch (cause) {
       setError(cause instanceof TypeError ? COPY.networkError : cause instanceof Error ? cause.message : COPY.genericError);
-    } finally { setBusy(false); }
+    } finally { submitLock.current = false; setBusy(false); }
   }
 
   const motionRef = useRef<HTMLDivElement>(null);
@@ -63,7 +64,7 @@ export default function LoginForm() {
           <div className="password-wrap"><input id="password" required autoComplete="current-password" type={show ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password"/><button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div>
           <label className="remember-choice"><input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)}/><span>{COPY.keepSignedIn}</span></label>
           {error && <div className="error-message" role="alert">{error}</div>}
-          <button className="primary-button sign-in" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<ArrowRight size={17}/></button>
+          <button className="primary-button sign-in" disabled={busy}>{busy&&<span className="button-spinner" aria-hidden="true"/>}{busy ? 'Signing in…' : 'Sign in'}<ArrowRight size={17}/></button>
         </form><div className="login-note"><ShieldCheck size={15}/><span>Your sign-in stays private and secure.</span></div>
       </div><div className="copyright">© {new Date().getFullYear()} {BRAND_NAME}<span>·</span> {BRAND_TAGLINE}</div>
     </section>

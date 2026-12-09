@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
       const price = await db.eggPriceHistory.findOne({ effectiveFrom: { $lte: consumedAt } }).sort({ effectiveFrom: -1 }).session(session).lean();
       if (!price) throw new Error('PRICE_NOT_CONFIGURED');
       const totalAmount = Money.multiply(price.pricePerEgg, d.quantity).toFixed();
-      const [created] = await db.eggConsumption.create([{ userId: actor!.id, quantity: d.quantity, consumedAt, notes: d.notes || null, pricePerEgg: price.pricePerEgg, totalAmount }], { session });
+      const [created] = await db.eggConsumption.create([{ userId: actor!.id, quantity: d.quantity, consumedAt, idempotencyKey: req.headers.get('idempotency-key') || undefined, notes: d.notes || null, pricePerEgg: price.pricePerEgg, totalAmount }], { session });
       await log(session, actor!.id, 'CONSUMPTION_RECORDED', 'EggConsumption', created.id, { quantity: d.quantity, total: totalAmount }); return created;
     });
     return NextResponse.json({ row: { ...row.toObject(), id: row.id, pricePerEgg: String(row.pricePerEgg), totalAmount: String(row.totalAmount) } }, { status: 201 });
