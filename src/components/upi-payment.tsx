@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Check, Copy, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 
-type Intent = { intentId: string; amount: string; merchantName: string; transactionRef: string; expiresAt: string; paymentUri: string };
+type Intent = { intentId: string; amount: string; merchantName: string; receiverMobile?: string | null; transactionRef: string; expiresAt: string; paymentUri: string };
 
 export default function UpiPayment({ payableAmount }: { payableAmount: string }) {
   const [intent, setIntent] = useState<Intent | null>(null);
@@ -71,6 +71,12 @@ export default function UpiPayment({ payableAmount }: { payableAmount: string })
     try { await navigator.clipboard.writeText(intent.transactionRef); } catch { setError('Copy the reference manually: ' + intent.transactionRef); }
   }
 
+  async function copyReceiverMobile() {
+    if (!intent?.receiverMobile) return;
+    try { await navigator.clipboard.writeText(intent.receiverMobile); }
+    catch { setError('Copy the receiver mobile number manually: ' + intent.receiverMobile); }
+  }
+
   async function cancelPayment() {
     if (!intent) return;
     setLoading(true); setError('');
@@ -103,6 +109,11 @@ export default function UpiPayment({ payableAmount }: { payableAmount: string })
         <div><span>Pay to</span><strong>{intent.merchantName}</strong></div>
         <div><span>Reference</span><strong>{intent.transactionRef} <button type="button" className="text-button" onClick={() => void copyReference()} aria-label="Copy transaction reference"><Copy size={14}/></button></strong></div>
       </div>
+      {intent.receiverMobile && <div className="upi-mobile-fallback">
+        <div><span>Alternative: receiver mobile number</span><strong>{intent.receiverMobile}</strong></div>
+        <button className="secondary-button" type="button" onClick={() => void copyReceiverMobile()}><Copy size={14}/>Copy receiver number</button>
+        <p>In your UPI app, choose “Pay by mobile number” or “Pay anyone” and enter this number. This works only if the receiver has registered it as a UPI Number. Confirm the recipient’s name in the app before paying.</p>
+      </div>}
       <a className="secondary-button upi-open-link" href={intent.paymentUri}><ArrowUpRight size={15}/>Open UPI app</a>
       <div className="upi-qr-fallback">
         <p><b>On a desktop?</b> Scan this QR with a UPI app on your phone.</p>

@@ -3268,6 +3268,38 @@ button[data-loading="true"]::after {
     color: var(--heading);
 }
 
+.upi-mobile-fallback {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    max-width: 560px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.upi-mobile-fallback > div {
+    display: grid;
+    gap: 4px;
+}
+
+.upi-mobile-fallback > div span,
+.upi-mobile-fallback p {
+    color: var(--muted);
+}
+
+.upi-mobile-fallback strong {
+    color: var(--heading);
+    font-size: 19px;
+    letter-spacing: .04em;
+}
+
+.upi-mobile-fallback p {
+    margin: 0;
+    max-width: 52ch;
+}
+
 .upi-open-link {
     display: inline-flex;
     width: fit-content;
