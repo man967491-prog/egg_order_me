@@ -11,17 +11,35 @@ export async function POST(req: NextRequest) {
   const { actor, response } = await requireActor('USER'); if (response) return response;
   let data; try { data = form.parse(await req.json()); } catch { return NextResponse.json({ error: 'Enter a valid amount, date, and payment method.' }, { status: 400 }); }
   const amount = new Money(data.amount);
+  const idempotencyKey = req.headers.get('idempotency-key') || undefined;
   if (amount.lte(0) || amount.gt('9999999999.99')) return NextResponse.json({ error: 'Enter a payment amount greater than zero.' }, { status: 400 });
+  if (idempotencyKey) {
+    const previous = await db.payment.findOne({ userId: actor!.id, idempotencyKey }).lean();
+    if (previous) return NextResponse.json({ row: { ...previous, id: previous._id, amount: String(previous.amount) } });
+  }
   try {
     const row = await withTransaction(async session => {
       const totals = await paymentTotals(actor!.id, session);
       if (amount.gt(totals.pending.minus(totals.pendingNotices))) throw new Error('OVERPAY');
-      const [payment] = await db.payment.create([{ userId: actor!.id, amount: amount.toFixed(), paymentDate: new Date(data.paymentDate), paymentMethod: data.paymentMethod, referenceNumber: data.referenceNumber || null, notes: data.notes || null, status: 'PENDING', idempotencyKey: req.headers.get('idempotency-key') || undefined, submittedById: actor!.id }], { session });
+      const [payment] = await db.payment.create([{ userId: actor!.id, amount: amount.toFixed(), paymentDate: new Date(data.paymentDate), paymentMethod: data.paymentMethod, referenceNumber: data.referenceNumber || null, notes: data.notes || null, status: 'PENDING', idempotencyKey, submittedById: actor!.id }], { session });
       await log(session, actor!.id, 'PAYMENT_SUBMITTED', 'Payment', payment.id, { amount: amount.toFixed(), paymentMethod: data.paymentMethod });
       return payment;
     });
     return NextResponse.json({ row: { ...row.toObject(), id: row.id, amount: String(row.amount) } }, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error && e.message === 'OVERPAY' ? 'The notification exceeds your outstanding balance.' : 'Could not submit payment notification.' }, { status: e instanceof Error && e.message === 'OVERPAY' ? 409 : 400 });
+    const error = e instanceof Error ? e : new Error('Unknown payment notification failure.');
+    const code = typeof e === 'object' && e !== null && 'code' in e ? Number((e as { code?: unknown }).code) : undefined;
+    if (idempotencyKey && code === 11000) {
+      const previous = await db.payment.findOne({ userId: actor!.id, idempotencyKey }).lean();
+      if (previous) return NextResponse.json({ row: { ...previous, id: previous._id, amount: String(previous.amount) } });
+    }
+    if (error.message === 'OVERPAY') return NextResponse.json({ error: 'The notification exceeds your outstanding balance.' }, { status: 409 });
+    const transactionUnsupported = code === 20 || /transaction numbers are only allowed|does not support retryable writes/i.test(error.message);
+    const safeMessage = error.message.replace(/mongodb(?:\+srv)?:\/\/[^\s'"`]+/gi, '[database connection redacted]').slice(0, 240);
+    console.error('[api/payments] notification write failed', { name: error.name, code, message: safeMessage });
+    const responseMessage = transactionUnsupported
+      ? 'The database must support transactions to save payment notifications. Configure MongoDB as a replica set or use Atlas.'
+      : 'Could not submit payment notification. Please try again.';
+    return NextResponse.json({ error: responseMessage }, { status: transactionUnsupported ? 503 : 500 });
   }
 }

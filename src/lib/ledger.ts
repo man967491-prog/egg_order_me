@@ -32,10 +32,11 @@ export function verifiedPaymentCents(payments: { amount: unknown; status?: strin
 }
 
 export async function balance(userId: string, session?: ClientSession) {
-  const [allocations, consumptions] = await Promise.all([
-    db.eggAllocation.find({ userId }).session(session ?? null).lean(),
-    db.eggConsumption.find({ userId }).session(session ?? null).lean(),
-  ]);
+  // MongoDB does not support parallel operations on a single transaction
+  // session. Keep these reads ordered because callers also use this helper
+  // from inside withTransaction().
+  const allocations = await db.eggAllocation.find({ userId }).session(session ?? null).lean();
+  const consumptions = await db.eggConsumption.find({ userId }).session(session ?? null).lean();
   const ids = consumptions.map((x) => x._id);
   const adjustments = ids.length ? await db.eggConsumptionAdjustment.find({ consumptionId: { $in: ids } }).session(session ?? null).lean() : [];
   const allocated = allocations.reduce((n, x) => n + x.quantity, 0);
@@ -44,10 +45,10 @@ export async function balance(userId: string, session?: ClientSession) {
 }
 
 export async function paymentTotals(userId: string, session?: ClientSession) {
-  const [allocations, payments] = await Promise.all([
-    db.eggAllocation.find({ userId }).session(session ?? null).lean(),
-    db.payment.find({ userId }).session(session ?? null).lean(),
-  ]);
+  // These queries can run within a transaction. Serialize session-bound reads
+  // to avoid MongoDB transaction-number conflicts (code 117).
+  const allocations = await db.eggAllocation.find({ userId }).session(session ?? null).lean();
+  const payments = await db.payment.find({ userId }).session(session ?? null).lean();
   const prices = allocations.some((x) => !x.pricePerEgg)
     ? await db.eggPriceHistory.find().sort({ effectiveFrom: 1 }).session(session ?? null).lean()
     : [];
