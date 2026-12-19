@@ -21,7 +21,9 @@ adjustmentSchema.index({ consumptionId: 1, createdAt: -1 });
 const priceSchema = new Schema({ _id: { type: String, default: id }, pricePerEgg: { type: Schema.Types.Decimal128, required: true }, notes: String, updatedById: ref('User'), effectiveFrom: { type: Date, required: true, default: Date.now }, createdAt: { type: Date, default: Date.now } }, { ...opts, timestamps: false }); priceSchema.index({ effectiveFrom: -1 });
 // User payment notices are submitted by the student and are not staff-recorded.
 // Only admin-entered receipts have recordedById, so it must remain optional.
-const paymentSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), amount: { type: Schema.Types.Decimal128, required: true }, paymentDate: { type: Date, required: true }, status: { type: String, enum: ['PENDING','VERIFIED','REJECTED'], default: 'VERIFIED' }, paymentMethod: String, referenceNumber: String, verificationNotes: String, submittedById: { type: String, ref: 'User' }, verifiedById: { type: String, ref: 'User' }, verifiedAt: Date, idempotencyKey: String, notes: String, recordedById: { type: String, ref: 'User' } }, opts); paymentSchema.index({ userId: 1, paymentDate: -1 }); paymentSchema.index({ status: 1, paymentDate: -1 }); paymentSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
+const paymentSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), amount: { type: Schema.Types.Decimal128, required: true }, paymentDate: { type: Date, required: true }, status: { type: String, enum: ['PENDING','VERIFIED','REJECTED'], default: 'VERIFIED' }, paymentMethod: String, referenceNumber: String, upiUtrHash: String, upiIntentId: { type: String, ref: 'UpiPaymentIntent' }, verificationNotes: String, submittedById: { type: String, ref: 'User' }, verifiedById: { type: String, ref: 'User' }, verifiedAt: Date, idempotencyKey: String, notes: String, recordedById: { type: String, ref: 'User' } }, opts); paymentSchema.index({ userId: 1, paymentDate: -1 }); paymentSchema.index({ status: 1, paymentDate: -1 }); paymentSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true }); paymentSchema.index({ upiUtrHash: 1 }, { unique: true, sparse: true }); paymentSchema.index({ upiIntentId: 1 }, { unique: true, sparse: true });
+const upiSettingsSchema = new Schema({ _id: { type: String, default: 'upi' }, vpa: { type: String, required: true }, merchantName: { type: String, required: true }, updatedById: { type: String, ref: 'User', required: true } }, { ...opts, timestamps: true });
+const upiIntentSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), amount: { type: Schema.Types.Decimal128, required: true }, vpa: { type: String, required: true }, merchantName: { type: String, required: true }, transactionRef: { type: String, required: true, unique: true }, idempotencyKey: String, status: { type: String, enum: ['INITIATED','SUBMITTED','EXPIRED'], default: 'INITIATED', required: true }, expiresAt: { type: Date, required: true }, paymentId: { type: String, ref: 'Payment' } }, opts); upiIntentSchema.index({ userId: 1, status: 1, expiresAt: 1 }); upiIntentSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 const requestSchema = new Schema({ _id: { type: String, default: id }, userId: ref('User'), requestedQuantity: { type: Number, required: true }, approvedQuantity: Number, idempotencyKey: String, notes: String, adminResponse: String, status: { type: String, enum: ['PENDING','APPROVED','REJECTED','CANCELLED'], default: 'PENDING' }, reviewedById: { type: String, ref: 'User' }, reviewedAt: Date }, opts); requestSchema.index({ status: 1, createdAt: -1 }); requestSchema.index({ userId: 1, createdAt: -1 }); requestSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 const auditSchema = new Schema({ _id: { type: String, default: id }, performedById: ref('User'), action: { type: String, required: true }, entityType: { type: String, required: true }, entityId: { type: String, required: true }, details: { type: Schema.Types.Mixed, default: {} } }, { ...opts, timestamps: { createdAt: true, updatedAt: false } }); auditSchema.index({ createdAt: -1 }); auditSchema.index({ entityType: 1, entityId: 1 });
 
@@ -30,7 +32,11 @@ function model(name: string, schema: Schema) {
   // Next.js keeps Mongoose's model registry alive across development HMR. If
   // Payment was compiled from the older schema, reusing it preserves the old
   // required validator even after recordedById becomes optional in this file.
-  if (name === 'Payment' && existing?.schema.path('recordedById')?.isRequired && !schema.path('recordedById')?.isRequired) {
+  if (name === 'Payment' && existing && (
+    existing.schema.path('recordedById')?.isRequired ||
+    !existing.schema.path('upiUtrHash') ||
+    !existing.schema.path('upiIntentId')
+  )) {
     mongoose.deleteModel(name);
   }
   return mongoose.models[name] ?? mongoose.model(name, schema);
@@ -43,7 +49,9 @@ export const EggConsumption = model('EggConsumption', consumptionSchema);
 export const EggConsumptionAdjustment = model('EggConsumptionAdjustment', adjustmentSchema);
 export const EggPriceHistory = model('EggPriceHistory', priceSchema);
 export const Payment = model('Payment', paymentSchema);
+export const UpiSettings = model('UpiSettings', upiSettingsSchema);
+export const UpiPaymentIntent = model('UpiPaymentIntent', upiIntentSchema);
 export const EggRequest = model('EggRequest', requestSchema);
 export const AuditLog = model('AuditLog', auditSchema);
 
-export const db = { user: User, session: Session, authRateLimit: AuthRateLimit, eggAllocation: EggAllocation, eggConsumption: EggConsumption, eggConsumptionAdjustment: EggConsumptionAdjustment, eggPriceHistory: EggPriceHistory, payment: Payment, eggRequest: EggRequest, auditLog: AuditLog };
+export const db = { user: User, session: Session, authRateLimit: AuthRateLimit, eggAllocation: EggAllocation, eggConsumption: EggConsumption, eggConsumptionAdjustment: EggConsumptionAdjustment, eggPriceHistory: EggPriceHistory, payment: Payment, upiSettings: UpiSettings, upiPaymentIntent: UpiPaymentIntent, eggRequest: EggRequest, auditLog: AuditLog };

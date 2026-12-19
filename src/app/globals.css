@@ -3205,3 +3205,103 @@ button[data-loading="true"]::after {
     outline-color: #4C65C9;
     box-shadow: 0 0 0 5px rgb(18 51 200 / 24%);
 }
+
+.upi-panel {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.upi-panel > .primary-button,
+.upi-panel > .secondary-button {
+    justify-self: start;
+}
+
+.upi-payable-summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: 460px;
+    padding: 15px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.upi-payable-summary span {
+    color: var(--muted);
+}
+
+.upi-payable-summary strong {
+    color: var(--heading);
+    font-size: 21px;
+}
+
+.upi-payment-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.upi-payment-details > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.upi-payment-details span,
+.upi-payment-details strong {
+    overflow-wrap: anywhere;
+}
+
+.upi-payment-details span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.upi-payment-details strong {
+    color: var(--heading);
+}
+
+.upi-open-link {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+.upi-qr-fallback {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+}
+
+.upi-qr-fallback p {
+    margin: 0;
+}
+
+.upi-qr-fallback img {
+    display: block;
+    max-width: min(220px, 100%);
+    height: auto;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: #fff;
+}
+
+@media (max-width: 700px) {
+    .upi-payment-details {
+        grid-template-columns: 1fr;
+    }
+
+    .upi-qr-fallback {
+        display: none;
+    }
+}

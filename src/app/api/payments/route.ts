@@ -19,8 +19,13 @@ export async function POST(req: NextRequest) {
   }
   try {
     const row = await withTransaction(async session => {
+      // Serialize manual notices with UPI intent creation and calculate the
+      // remaining amount using integer-backed Money values.
+      await db.user.updateOne({ _id: actor!.id }, { $inc: { ledgerVersion: 1 } }, { session });
       const totals = await paymentTotals(actor!.id, session);
-      if (amount.gt(totals.pending.minus(totals.pendingNotices))) throw new Error('OVERPAY');
+      const activeIntents = await db.upiPaymentIntent.find({ userId: actor!.id, status: 'INITIATED', expiresAt: { $gt: new Date() } }).session(session).lean();
+      const reserved = activeIntents.reduce((sum, intent) => sum.plus(String(intent.amount)), totals.pendingNotices);
+      if (amount.gt(totals.pending.minus(reserved))) throw new Error('OVERPAY');
       const [payment] = await db.payment.create([{ userId: actor!.id, amount: amount.toFixed(), paymentDate: new Date(data.paymentDate), paymentMethod: data.paymentMethod, referenceNumber: data.referenceNumber || null, notes: data.notes || null, status: 'PENDING', idempotencyKey, submittedById: actor!.id }], { session });
       await log(session, actor!.id, 'PAYMENT_SUBMITTED', 'Payment', payment.id, { amount: amount.toFixed(), paymentMethod: data.paymentMethod });
       return payment;
